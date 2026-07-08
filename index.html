@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A0E14" />
+  <title>SwayTrack — Markerless mobile posturography</title>
+  <meta name="description" content="Markerless postural sway analysis using deep-learning human pose estimation. Records a quiet-stance trial and computes the statokinesigram, 95% sway ellipse, path length, mean velocity and a stability score, entirely in the browser." />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SwayTrack" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders:opsz,wght@10..72,500;10..72,700;10..72,900&family=Archivo:wght@400;500;600;700&family=Archivo+Expanded:wght@600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-condition="feet-eo">
+
+  <div class="grid-bg" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><path d="M16 3 L16 24 M8 29 L24 29 M16 24 L11 29 M16 24 L21 29"/><ellipse cx="16" cy="13" rx="9" ry="5.5" transform="rotate(-18 16 13)"/></svg>
+      </span>
+      <div>
+        <h1>Sway<em>Track</em></h1>
+        <p class="sub">Markerless mobile posturography</p>
+      </div>
+    </div>
+    <p class="tagline">Pose-estimated centre of mass<br />on-device · no video leaves the phone</p>
+  </header>
+
+  <nav class="condition-picker" aria-label="Choose stance condition">
+    <button class="cond is-active" data-condition="feet-eo">
+      <svg viewBox="0 0 48 64" aria-hidden="true"><circle cx="24" cy="10" r="5"/><path d="M24 15 L24 38 M24 22 L15 30 M24 22 L33 30 M24 38 L20 54 M24 38 L28 54"/><path d="M15 58 L25 58 M23 58 L33 58"/></svg>
+      <span class="cond-name">Feet together</span>
+      <span class="cond-tag">Eyes open</span>
+    </button>
+    <button class="cond" data-condition="feet-ec">
+      <svg viewBox="0 0 48 64" aria-hidden="true"><circle cx="24" cy="10" r="5"/><path d="M21 9 L23 11 M25 11 L27 9" class="eyes"/><path d="M24 15 L24 38 M24 22 L15 30 M24 22 L33 30 M24 38 L20 54 M24 38 L28 54"/><path d="M15 58 L25 58 M23 58 L33 58"/></svg>
+      <span class="cond-name">Feet together</span>
+      <span class="cond-tag">Eyes closed</span>
+    </button>
+    <button class="cond" data-condition="tandem">
+      <svg viewBox="0 0 48 64" aria-hidden="true"><circle cx="24" cy="10" r="5"/><path d="M24 15 L24 38 M24 22 L15 30 M24 22 L33 30 M24 38 L22 54 M24 38 L26 46"/><path d="M17 58 L27 58 M25 54 L33 54"/></svg>
+      <span class="cond-name">Tandem</span>
+      <span class="cond-tag">Heel-to-toe</span>
+    </button>
+    <button class="cond" data-condition="single">
+      <svg viewBox="0 0 48 64" aria-hidden="true"><circle cx="24" cy="10" r="5"/><path d="M24 15 L24 38 M24 22 L15 30 M24 22 L33 30 M24 38 L21 54 M24 38 L30 44 L28 50"/><path d="M16 58 L26 58"/></svg>
+      <span class="cond-name">Single-leg</span>
+      <span class="cond-tag">One foot</span>
+    </button>
+  </nav>
+
+  <main class="stage-wrap">
+
+    <div class="setup-bar">
+      <label class="field">
+        <span>Height</span>
+        <span class="input-wrap"><input id="heightInput" type="number" inputmode="numeric" min="120" max="220" value="170" /><i>cm</i></span>
+      </label>
+      <label class="field">
+        <span>Trial length</span>
+        <span class="seg" role="group" aria-label="Trial length">
+          <button class="seg-btn" data-dur="10">10s</button>
+          <button class="seg-btn is-on" data-dur="30">30s</button>
+          <button class="seg-btn" data-dur="60">60s</button>
+        </span>
+      </label>
+      <div class="cal-readout" id="calReadout">Scale: not set</div>
+    </div>
+
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+
+      <div class="hud hud-timer" id="hudTimer" hidden>
+        <svg class="timer-ring" viewBox="0 0 120 120"><circle class="tr-bg" cx="60" cy="60" r="52"/><circle class="tr-fg" id="timerRing" cx="60" cy="60" r="52"/></svg>
+        <div class="timer-inner"><span class="timer-value" id="timerValue">30</span><span class="timer-label">seconds</span></div>
+      </div>
+
+      <div class="hud hud-live" id="hudLive" hidden>
+        <div class="live-row"><span class="live-label">ML</span><span class="live-val" id="liveML">0.0</span><i>mm</i></div>
+        <div class="live-row"><span class="live-label">AP/V</span><span class="live-val" id="liveAP">0.0</span><i>mm</i></div>
+      </div>
+
+      <div class="hud hud-status"><span class="status-dot" aria-hidden="true"></span><span id="statusText">Camera off</span></div>
+
+      <div class="stage-empty" id="stageEmpty">
+        <svg class="empty-fig" viewBox="0 0 48 64" aria-hidden="true"><circle cx="24" cy="10" r="5"/><path d="M24 15 L24 38 M24 22 L15 30 M24 22 L33 30 M24 38 L20 54 M24 38 L28 54"/><path d="M15 58 L33 58"/></svg>
+        <p>Stand your whole body in frame, front-on, about 2.5&nbsp;m away. Enter your height, then start the camera to calibrate scale.</p>
+        <button class="btn btn-primary" id="startBtn">Start camera</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-go" id="trialBtn" disabled>Start trial</button>
+      <button class="btn" id="flipBtn" disabled>Flip camera</button>
+      <button class="btn btn-quiet" id="stopBtn" disabled>Stop camera</button>
+    </div>
+
+    <!-- Results: statokinesigram + metrics -->
+    <section class="results" id="results" hidden>
+      <div class="stato">
+        <div class="stato-head">
+          <h2>Statokinesigram</h2>
+          <span class="stato-cond" id="statoCond">Feet together · eyes open</span>
+        </div>
+        <canvas id="statoCanvas" width="560" height="560" aria-label="Sway trajectory plot"></canvas>
+        <p class="stato-axis">Horizontal: mediolateral · Vertical: anteroposterior proxy (image-plane). 1 grid = 10&nbsp;mm.</p>
+      </div>
+
+      <div class="metrics">
+        <div class="score-card" id="scoreCard">
+          <span class="score-label">Stability score</span>
+          <span class="score-big" id="scoreBig">—</span>
+          <span class="score-grade" id="scoreGrade">complete a trial</span>
+        </div>
+        <dl class="metric-grid">
+          <div><dt>95% sway area</dt><dd id="mArea">— <i>mm²</i></dd></div>
+          <div><dt>Path length</dt><dd id="mPath">— <i>mm</i></dd></div>
+          <div><dt>Mean velocity</dt><dd id="mVel">— <i>mm/s</i></dd></div>
+          <div><dt>ML RMS</dt><dd id="mMlRms">— <i>mm</i></dd></div>
+          <div><dt>AP RMS</dt><dd id="mApRms">— <i>mm</i></dd></div>
+          <div><dt>Mean frequency</dt><dd id="mFreq">— <i>Hz</i></dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="history" id="historyPanel" hidden>
+      <div class="hist-head">
+        <h2>Session trials</h2>
+        <span class="romberg" id="rombergBox" hidden>Romberg quotient (area): <b id="rombergVal">—</b></span>
+      </div>
+      <ul id="histList"></ul>
+    </section>
+
+  </main>
+
+  <footer class="foot">
+    <p>Research and self-screening tool. Not a medical device and not a substitute for instrumented force-plate posturography. Built with <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker" rel="noopener">MediaPipe Pose Landmarker</a>.</p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>

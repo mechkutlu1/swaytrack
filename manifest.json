@@ -1,0 +1,15 @@
+{
+  "name": "SwayTrack — markerless mobile posturography",
+  "short_name": "SwayTrack",
+  "description": "Markerless postural sway analysis using deep-learning human pose estimation. Records a quiet-stance trial and computes the statokinesigram, 95% sway ellipse, path length, mean velocity and a stability score, entirely in the browser.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A0E14",
+  "theme_color": "#0A0E14",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
